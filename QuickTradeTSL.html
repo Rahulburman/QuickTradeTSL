@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>QuickTrade &amp; TSL — cTrader Mobile Plugin</title>
+  <style>
+    :root {
+      --bg: #141821;
+      --card: #1c2230;
+      --input: #252d3d;
+      --border: #333e52;
+      --text: #eef2f7;
+      --muted: #98a4ba;
+      --buy: #16a34a;
+      --sell: #dc2626;
+      --tsl: #2563eb;
+      --accent: #d97706;
+      --neutral: #374151;
+    }
+    body.light {
+      --bg: #f3f5f8;
+      --card: #ffffff;
+      --input: #eef1f6;
+      --border: #d5dce6;
+      --text: #111827;
+      --muted: #6b7280;
+      --neutral: #e5e7eb;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 10px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+    }
+    .panel {
+      max-width: 440px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .sym-title { font-size: 16px; font-weight: 700; letter-spacing: 0.3px; }
+    .badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--input);
+      color: var(--muted);
+    }
+    .badge.ok { color: #4ade80; }
+    .badge.err { color: #f87171; }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .tab-btn {
+      height: 32px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--input);
+      color: var(--muted);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active-market { background: #475569; color: #fff; border-color: transparent; }
+    .tab-btn.active-pending { background: var(--accent); color: #fff; border-color: transparent; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    input, select {
+      width: 100%;
+      height: 34px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--input);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+    .btn {
+      width: 100%;
+      height: 38px;
+      border: none;
+      border-radius: 7px;
+      font-weight: 700;
+      font-size: 13px;
+      color: #fff;
+      cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-sm { height: 34px; font-size: 12px; font-weight: 600; }
+    .btn-buy { background: var(--buy); }
+    .btn-sell { background: var(--sell); }
+    .btn-tsl { background: var(--tsl); }
+    .btn-neutral { background: var(--neutral); color: var(--text); }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .check-row input { width: 16px; height: 16px; margin: 0; }
+    .pending-box {
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      margin-bottom: 8px;
+      display: none;
+    }
+    .pending-box.show { display: block; }
+    .price-row {
+      display: grid;
+      grid-template-columns: 1fr 56px 56px;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .tsl-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .pos-section {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .pos-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--input);
+      border-radius: 6px;
+      padding: 6px 8px;
+      margin-top: 6px;
+      font-size: 11px;
+    }
+    .status {
+      margin-top: 10px;
+      font-size: 11px;
+      min-height: 16px;
+      color: var(--muted);
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <div class="header">
+      <span class="sym-title" id="symName">Connecting...</span>
+      <span class="badge" id="connBadge">Handshake</span>
+    </div>
+
+    <div class="meta-row">
+      <span id="quoteText">Bid: -- | Ask: --</span>
+      <span id="counterText">Tracked: 0 | Pend: 0</span>
+    </div>
+
+    <!-- Market / Pending Mode Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active-market" id="tabMarket">Market</button>
+      <button class="tab-btn" id="tabPending">Pending</button>
+    </div>
+
+    <!-- Symbol selector (auto-selected from ?symbol= query param, editable if needed) -->
+    <div class="grid-2">
+      <div>
+        <label for="symbolSelect">Symbol</label>
+        <select id="symbolSelect" disabled></select>
+      </div>
+      <div>
+        <label for="unitModeBtn">SL / TP Unit</label>
+        <button class="btn btn-sm btn-neutral" id="unitModeBtn">Mode: Pips</button>
+      </div>
+    </div>
+
+    <!-- Lots & SL/TP -->
+    <div class="grid-2">
+      <div>
+        <label for="lotsInput">Lots</label>
+        <input id="lotsInput" type="number" step="0.01" min="0.001" value="0.01" />
+      </div>
+      <div>
+        <label for="slInput">Stop Loss (0 = Off)</label>
+        <input id="slInput" type="number" step="0.1" min="0" value="50" />
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <label for="tpInput">Take Profit (0 = Off)</label>
+        <input id="tpInput" type="number" step="0.1" min="0" value="100" />
+      </div>
+      <div>
+        <label for="manualPosId">Manual Pos ID (Optional)</label>
+        <input id="manualPosId" type="number" placeholder="For pre-open trades" />
+      </div>
+    </div>
+
+    <!-- Pending Order Controls -->
+    <div class="pending-box" id="pendingBox">
+      <label for="entryPriceInput">Pending Entry Price (Auto Limit / Stop)</label>
+      <div class="price-row">
+        <input id="entryPriceInput" type="number" step="any" placeholder="Target price" />
+        <button class="btn btn-sm btn-neutral" id="useBidBtn">Bid</button>
+        <button class="btn btn-sm btn-neutral" id="useAskBtn">Ask</button>
+      </div>
+      <button class="btn btn-sm btn-neutral" id="cancelPendBtn" disabled>Cancel Tracked Pending Orders</button>
+    </div>
+
+    <!-- Auto TSL Checkbox -->
+    <label class="check-row">
+      <input type="checkbox" id="autoTslChk" />
+      <span>Enable TSL immediately on entry</span>
+    </label>
+
+    <!-- BUY & SELL -->
+    <div class="grid-2">
+      <button class="btn btn-buy" id="buyBtn" disabled>BUY</button>
+      <button class="btn btn-sell" id="sellBtn" disabled>SELL</button>
+    </div>
+
+    <!-- Instant SL -> TSL / TSL OFF -->
+    <div class="tsl-row">
+      <button class="btn btn-tsl" id="tslOnBtn" disabled>SL → TSL</button>
+      <button class="btn btn-neutral" id="tslOffBtn" disabled>TSL OFF</button>
+    </div>
+
+    <!-- Live Tracked Positions List -->
+    <div class="pos-section" id="posList"></div>
+
+    <div class="status" id="statusText">Connecting to cTrader host...</div>
+  </div>
+
+  <script type="module">
+    import { createClientAdapter } from "https://esm.sh/@spotware-web-team/sdk-external-api";
+    import {
+      handleConfirmEvent,
+      registerEvent,
+      getLightSymbolList,
+      getSymbol,
+      subscribeQuotes,
+      unsubscribeQuotes,
+      quoteEvent,
+      executionEvent,
+      createNewOrder,
+      modifyOrderProtection,
+      cancelOrder,
+      ServerInterfaces
+    } from "https://esm.sh/@spotware-web-team/sdk";
+    import { take, tap, catchError } from "https://esm.sh/rxjs";
+
+    // Optional: read cTrader query string parameters (?theme=dark&symbol=XAUUSD&id=...)
+    const params = new URLSearchParams(window.location.search);
+    const querySymbol = (params.get("symbol") || "XAUUSD").toUpperCase();
+    if (params.get("theme") === "light") document.body.classList.add("light");
+
+    // State
+    let adapter = null;
+    let connected = false;
+    let isPendingMode = false;
+    let useUsdMode = false; // false = Pips, true = USD (exact for USD-quoted symbols like XAUUSD/EURUSD/BTCUSD)
+    let activeSymbol = null; // Full ProtoSymbol details
+    let activeSymbolId = null;
+    let lastBid = null;
+    let lastAsk = null;
+
+    // Session-tracked positions & pending orders populated by executionEvent
+    const trackedPositions = new Map(); // positionId -> { positionId, symbolId, side, volume, entryPrice, stopLoss, takeProfit, trailingStopLoss }
+    const trackedPending = new Map();   // orderId -> { orderId, symbolId, side, limitPrice, stopPrice }
+
+    // UI Elements
+    const el = (id) => document.getElementById(id);
+    const symNameEl = el("symName");
+    const connBadgeEl = el("connBadge");
+    const quoteTextEl = el("quoteText");
+    const counterTextEl = el("counterText");
+    const symbolSelectEl = el("symbolSelect");
+    const unitModeBtn = el("unitModeBtn");
+    const lotsInput = el("lotsInput");
+    const slInput = el("slInput");
+    const tpInput = el("tpInput");
+    const manualPosIdInput = el("manualPosId");
+    const entryPriceInput = el("entryPriceInput");
+    const pendingBox = el("pendingBox");
+    const autoTslChk = el("autoTslChk");
+    const buyBtn = el("buyBtn");
+    const sellBtn = el("sellBtn");
+    const tslOnBtn = el("tslOnBtn");
+    const tslOffBtn = el("tslOffBtn");
+    const cancelPendBtn = el("cancelPendBtn");
+    const posListEl = el("posList");
+    const statusTextEl = el("statusText");
+
+    const setStatus = (msg, color = "var(--muted)") => {
+      statusTextEl.textContent = msg;
+      statusTextEl.style.color = color;
+    };
+
+    const setButtonsEnabled = (enabled) => {
+      [buyBtn, sellBtn, tslOnBtn, tslOffBtn, cancelPendBtn, symbolSelectEl].forEach((b) => {
+        b.disabled = !enabled;
+      });
+    };
+
+    // --- 1. SDK Handshake (confirm -> register -> confirm) ---
+    function initSdk() {
+      const logger = {
+        log: () => {},
+        info: () => {},
+        warn: console.warn,
+        error: console.error,
+        debug: () => {}
+      };
+
+      adapter = createClientAdapter({ logger });
+
+      // Step 1: Initial confirmation
+      handleConfirmEvent(adapter, {}).pipe(take(1)).subscribe();
+
+      // Step 2: Wait for host registration, then send second confirmation
+      registerEvent(adapter).pipe(
+        take(1),
+        tap(() => {
+          handleConfirmEvent(adapter, {}).pipe(take(1)).subscribe();
+          connected = true;
+          connBadgeEl.textContent = "Connected";
+          connBadgeEl.classList.add("ok");
+          setStatus("Connected to cTrader. Loading symbols...", "#4ade80");
+          startStreamsAndLoadSymbols();
+        }),
+        catchError((err) => {
+          connBadgeEl.textContent = "Offline";
+          connBadgeEl.classList.add("err");
+          setStatus("Host connection failed. Open this URL inside cTrader.", "#f87171");
+          console.error(err);
+          return [];
+        })
+      ).subscribe();
+    }
+
+    // --- 2. Load Symbols & Subscribe to Quotes / Execution Events ---
+    function startStreamsAndLoadSymbols() {
+      // Live Quote Stream
+      quoteEvent(adapter).pipe(
+        tap((q) => {
+          if (!activeSymbol || Number(q.symbolId) !== Number(activeSymbolId)) return;
+          const digits = activeSymbol.digits ?? 2;
+          if (q.bid !== undefined) lastBid = normalizeQuotePrice(q.bid, digits);
+          if (q.ask !== undefined) lastAsk = normalizeQuotePrice(q.ask, digits);
+          updateQuoteUI();
+        })
+      ).subscribe();
+
+      // Live Execution Stream (tracks positions & pending orders created/modified/closed)
+      executionEvent(adapter).pipe(
+        tap((ev) => handleExecutionEvent(ev))
+      ).subscribe();
+
+      // Fetch available symbols
+      getLightSymbolList(adapter, {}).pipe(
+        take(1),
+        tap((res) => {
+          const list = (res.symbol || []).filter((s) => s.enabled !== false);
+          symbolSelectEl.innerHTML = "";
+          list.forEach((s) => {
+            const opt = document.createElement("option");
+            opt.value = s.symbolId;
+            opt.textContent = s.symbolName;
+            symbolSelectEl.appendChild(opt);
+          });
+
+          const match = list.find((s) => (s.symbolName || "").toUpperCase() === querySymbol) || list[0];
+          if (match) {
+            symbolSelectEl.value = match.symbolId;
+            selectSymbol(Number(match.symbolId), match.symbolName);
+          }
+          setButtonsEnabled(true);
+        })
+      ).subscribe();
+    }
+
+    function selectSymbol(symbolId, symbolName) {
+      if (activeSymbolId !== null && activeSymbolId !== symbolId) {
+        unsubscribeQuotes(adapter, { symbolId: [activeSymbolId] }).pipe(take(1)).subscribe();
+      }
+
+      activeSymbolId = symbolId;
+      symNameEl.textContent = symbolName;
+      lastBid = null;
+      lastAsk = null;
+      quoteTextEl.textContent = "Bid: -- | Ask: --";
+
+      getSymbol(adapter, { symbolId: [symbolId] }).pipe(
+        take(1),
+        tap((res) => {
+          activeSymbol = (res.symbol && res.symbol[0]) || { symbolId, digits: 2, pipPosition: 1, lotSize: 10000 };
+          subscribeQuotes(adapter, { symbolId: [symbolId] }).pipe(take(1)).subscribe();
+          setStatus(`Ready on ${symbolName} (digits: ${activeSymbol.digits})`, "var(--muted)");
+          renderTrackedList();
+        })
+      ).subscribe();
+    }
+
+    // Protobuf quotes may arrive as doubles or 1e5-scaled integers depending on host version
+    function normalizeQuotePrice(raw, digits) {
+      if (raw === null || raw === undefined) return null;
+      const val = Number(raw);
+      return Number(val.toFixed(digits));
+    }
+
+    function updateQuoteUI() {
+      if (!activeSymbol) return;
+      const d = activeSymbol.digits ?? 2;
+      const b = lastBid !== null ? lastBid.toFixed(d) : "--";
+      const a = lastAsk !== null ? lastAsk.toFixed(d) : "--";
+      quoteTextEl.textContent = `Bid: ${b} | Ask: ${a}`;
+    }
+
+    // --- 3. Volume & SL/TP Math ---
+    function getPipSize() {
+      const pipPos = activeSymbol?.pipPosition ?? 1;
+      return Math.pow(10, -pipPos);
+    }
+
+    function getVolumeInCents(lots) {
+      // ProtoSymbol.lotSize is standard lot size in cents (e.g. 10,000,000 for 100k FX, 10,000 for 100oz XAU)
+      const lotSizeCents = Number(activeSymbol?.lotSize || 10000000);
+      const minVol = Number(activeSymbol?.minVolume || 100);
+      const stepVol = Number(activeSymbol?.stepVolume || 100);
+      let raw = Math.round(lots * lotSizeCents);
+      raw = Math.floor(raw / stepVol) * stepVol;
+      return Math.max(minVol, raw);
+    }
+
+    function inputToPriceDistance(inputVal, lots) {
+      if (!inputVal || inputVal <= 0) return 0;
+      const pipSize = getPipSize();
+
+      if (!useUsdMode) {
+        return inputVal * pipSize;
+      }
+
+      // Account-currency USD mode: exact for USD-quoted instruments (XAUUSD, EURUSD, BTCUSD)
+      const lotUnits = Number(activeSymbol?.lotSize || 10000000) / 100;
+      const units = lots * lotUnits;
+      if (units <= 0) return 0;
+      return inputVal / units;
+    }
+
+    // --- 4. Order Placement (Market & Pending) ---
+    function submitOrder(isBuy) {
+      if (!connected || !activeSymbol) return;
+
+      const lots = parseFloat(lotsInput.value);
+      const slVal = parseFloat(slInput.value) || 0;
+      const tpVal = parseFloat(tpInput.value) || 0;
+      if (!lots || lots <= 0) return setStatus("Enter a valid lot size.", "#f87171");
+
+      const volume = getVolumeInCents(lots);
+      const digits = activeSymbol.digits ?? 2;
+      const slDist = inputToPriceDistance(slVal, lots);
+      const tpDist = inputToPriceDistance(tpVal, lots);
+      const tradeSide = isBuy ? ServerInterfaces.ProtoTradeSide.BUY : ServerInterfaces.ProtoTradeSide.SELL;
+      const trailingStopLoss = autoTslChk.checked && slDist > 0;
+
+      const payload = {
+        symbolId: activeSymbolId,
+        tradeSide,
+        volume,
+        label: "QuickTradeTSL_WV"
+      };
+
+      if (!isPendingMode) {
+        payload.orderType = ServerInterfaces.ProtoOrderType.MARKET;
+        // Relative SL/TP in 1/100,000 price units
+        if (slDist > 0) payload.relativeStopLoss = Math.round(slDist * 100000);
+        if (tpDist > 0) payload.relativeTakeProfit = Math.round(tpDist * 100000);
+        if (trailingStopLoss) payload.trailingStopLoss = true;
+      } else {
+        const target = parseFloat(entryPriceInput.value);
+        if (!target || target <= 0) return setStatus("Enter a pending entry price.", "#f87171");
+        if (lastBid === null || lastAsk === null) return setStatus("Waiting for live quote...", "#fbbf24");
+
+        const isLimit = isBuy ? target < lastAsk : target > lastBid;
+        payload.orderType = isLimit
+          ? ServerInterfaces.ProtoOrderType.LIMIT
+          : ServerInterfaces.ProtoOrderType.STOP;
+
+        const roundedTarget = Number(target.toFixed(digits));
+        if (isLimit) payload.limitPrice = roundedTarget;
+        else payload.stopPrice = roundedTarget;
+
+        if (slDist > 0) {
+          payload.stopLoss = Number((isBuy ? roundedTarget - slDist : roundedTarget + slDist).toFixed(digits));
+        }
+        if (tpDist > 0) {
+          payload.takeProfit = Number((isBuy ? roundedTarget + tpDist : roundedTarget - tpDist).toFixed(digits));
+        }
+        if (trailingStopLoss) payload.trailingStopLoss = true;
+      }
+
+      setStatus(`Sending ${isPendingMode ? "pending" : "market"} ${isBuy ? "BUY" : "SELL"}...`, "#93c5fd");
+
+      createNewOrder(adapter, payload).pipe(
+        take(1),
+        tap((res) => {
+          if (res?.errorCode) {
+            setStatus(`Order error: ${res.errorCode}`, "#f87171");
+          } else {
+            setStatus(`Order accepted${trailingStopLoss ? " [TSL ON]" : ""}`, "#4ade80");
+          }
+        }),
+        catchError((err) => {
+          setStatus(`Order failed: ${err?.message || err}`, "#f87171");
+          return [];
+        })
+      ).subscribe();
+    }
+
+    // --- 5. Instant Convert SL -> TSL (and TSL OFF) ---
+    function toggleTrailingStop(enableTsl) {
+      if (!connected || !activeSymbol) return;
+
+      const manualId = parseInt(manualPosIdInput.value, 10);
+      const targets = [];
+
+      if (manualId > 0) {
+        targets.push(trackedPositions.get(manualId) || { positionId: manualId, manual: true });
+      } else {
+        for (const p of trackedPositions.values()) {
+          if (Number(p.symbolId) === Number(activeSymbolId)) targets.push(p);
+        }
+      }
+
+      if (targets.length === 0) {
+        return setStatus("No tracked open positions. Open a trade here or enter a Position ID.", "#fbbf24");
+      }
+
+      const digits = activeSymbol.digits ?? 2;
+      const lots = parseFloat(lotsInput.value) || 0.01;
+      const slDist = inputToPriceDistance(parseFloat(slInput.value) || 0, lots);
+
+      targets.forEach((pos) => {
+        let stopLoss = pos.stopLoss;
+        // If position has no SL yet and we are enabling TSL, calculate fallback SL from current price
+        if (enableTsl && !stopLoss && slDist > 0 && lastBid !== null && lastAsk !== null) {
+          const isBuy = pos.side === ServerInterfaces.ProtoTradeSide.BUY;
+          const ref = isBuy ? lastBid : lastAsk;
+          stopLoss = Number((isBuy ? ref - slDist : ref + slDist).toFixed(digits));
+        }
+
+        const req = {
+          positionId: pos.positionId,
+          trailingStopLoss: enableTsl
+        };
+        if (stopLoss) req.stopLoss = stopLoss;
+        if (pos.takeProfit) req.takeProfit = pos.takeProfit;
+
+        modifyOrderProtection(adapter, req).pipe(
+          take(1),
+          tap((res) => {
+            if (res?.errorCode) {
+              setStatus(`TSL error (#${pos.positionId}): ${res.errorCode}`, "#f87171");
+            } else {
+              setStatus(`${enableTsl ? "TSL ON" : "TSL OFF"} sent for #${pos.positionId}`, "#93c5fd");
+            }
+          }),
+          catchError((err) => {
+            setStatus(`Modify failed: ${err?.message || err}`, "#f87171");
+            return [];
+          })
+        ).subscribe();
+      });
+    }
+
+    // --- 6. Cancel Tracked Pending Orders ---
+    function cancelAllPending() {
+      const symbolOrders = [...trackedPending.values()].filter(
+        (o) => Number(o.symbolId) === Number(activeSymbolId)
+      );
+      if (symbolOrders.length === 0) {
+        return setStatus("No tracked pending orders on this symbol.", "#fbbf24");
+      }
+
+      symbolOrders.forEach((o) => {
+        cancelOrder(adapter, { orderId: o.orderId }).pipe(
+          take(1),
+          tap(() => setStatus(`Cancelled pending #${o.orderId}`, "#93c5fd"))
+        ).subscribe();
+      });
+    }
+
+    // --- 7. Track Live Execution Events ---
+    function handleExecutionEvent(ev) {
+      if (!ev) return;
+
+      if (ev.position && ev.position.positionId) {
+        const p = ev.position;
+        const posId = Number(p.positionId);
+        // Position status 2 = POSITION_STATUS_CLOSED
+        if (p.positionStatus === 2 || p.positionStatus === "POSITION_STATUS_CLOSED") {
+          trackedPositions.delete(posId);
+        } else {
+          trackedPositions.set(posId, {
+            positionId: posId,
+            symbolId: Number(p.tradeData?.symbolId ?? activeSymbolId),
+            side: p.tradeData?.tradeSide,
+            volume: p.tradeData?.volume,
+            entryPrice: p.price,
+            stopLoss: p.stopLoss,
+            takeProfit: p.takeProfit,
+            trailingStopLoss: Boolean(p.trailingStopLoss)
+          });
+        }
+      }
+
+      if (ev.order && ev.order.orderId) {
+        const o = ev.order;
+        const orderId = Number(o.orderId);
+        const isPendingType =
+          o.orderType === ServerInterfaces.ProtoOrderType.LIMIT ||
+          o.orderType === ServerInterfaces.ProtoOrderType.STOP ||
+          o.orderType === ServerInterfaces.ProtoOrderType.STOP_LIMIT;
+
+        // Order status 1 = ACCEPTED (active pending); filled/cancelled/rejected -> remove
+        if (isPendingType && (o.orderStatus === 1 || o.orderStatus === "ORDER_STATUS_ACCEPTED")) {
+          trackedPending.set(orderId, {
+            orderId,
+            symbolId: Number(o.tradeData?.symbolId ?? activeSymbolId),
+            side: o.tradeData?.tradeSide,
+            limitPrice: o.limitPrice,
+            stopPrice: o.stopPrice
+          });
+        } else {
+          trackedPending.delete(orderId);
+        }
+      }
+
+      renderTrackedList();
+    }
+
+    function renderTrackedList() {
+      const symPos = [...trackedPositions.values()].filter(
+        (p) => Number(p.symbolId) === Number(activeSymbolId)
+      );
+      const symPend = [...trackedPending.values()].filter(
+        (o) => Number(o.symbolId) === Number(activeSymbolId)
+      );
+
+      counterTextEl.textContent = `Tracked: ${symPos.length} | Pend: ${symPend.length}`;
+
+      if (symPos.length === 0) {
+        posListEl.innerHTML = `<div style="font-size:11px;color:var(--muted)">No open positions tracked in this session yet.</div>`;
+        return;
+      }
+
+      posListEl.innerHTML = symPos.map((p) => {
+        const sideLabel = p.side === ServerInterfaces.ProtoTradeSide.BUY ? "BUY" : "SELL";
+        const tslTag = p.trailingStopLoss ? "TSL ON" : "Fixed SL";
+        return `
+          <div class="pos-item">
+            <span><strong>#${p.positionId}</strong> ${sideLabel} @ ${p.entryPrice ?? "--"}</span>
+            <span style="color:${p.trailingStopLoss ? "#60a5fa" : "var(--muted)"}">${tslTag}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // --- UI Event Bindings ---
+    el("tabMarket").onclick = () => {
+      isPendingMode = false;
+      pendingBox.classList.remove("show");
+      el("tabMarket").className = "tab-btn active-market";
+      el("tabPending").className = "tab-btn";
+      buyBtn.textContent = "BUY";
+      sellBtn.textContent = "SELL";
+    };
+
+    el("tabPending").onclick = () => {
+      isPendingMode = true;
+      pendingBox.classList.add("show");
+      el("tabPending").className = "tab-btn active-pending";
+      el("tabMarket").className = "tab-btn";
+      buyBtn.textContent = "BUY PEND";
+      sellBtn.textContent = "SELL PEND";
+      if (!entryPriceInput.value && lastBid !== null) {
+        entryPriceInput.value = lastBid.toFixed(activeSymbol?.digits ?? 2);
+      }
+    };
+
+    unitModeBtn.onclick = () => {
+      useUsdMode = !useUsdMode;
+      unitModeBtn.textContent = useUsdMode ? "Mode: USD" : "Mode: Pips";
+      setStatus(
+        useUsdMode
+          ? "USD mode active (exact on USD-quoted pairs like XAUUSD/EURUSD/BTCUSD)"
+          : "Pips mode active",
+        "var(--muted)"
+      );
+    };
+
+    el("useBidBtn").onclick = () => {
+      if (lastBid !== null) entryPriceInput.value = lastBid.toFixed(activeSymbol?.digits ?? 2);
+    };
+    el("useAskBtn").onclick = () => {
+      if (lastAsk !== null) entryPriceInput.value = lastAsk.toFixed(activeSymbol?.digits ?? 2);
+    };
+
+    symbolSelectEl.onchange = () => {
+      const opt = symbolSelectEl.options[symbolSelectEl.selectedIndex];
+      selectSymbol(Number(opt.value), opt.textContent);
+    };
+
+    buyBtn.onclick = () => submitOrder(true);
+    sellBtn.onclick = () => submitOrder(false);
+    tslOnBtn.onclick = () => toggleTrailingStop(true);
+    tslOffBtn.onclick = () => toggleTrailingStop(false);
+    cancelPendBtn.onclick = () => cancelAllPending();
+
+    initSdk();
+  </script>
+</body>
+</html>
